@@ -5,6 +5,7 @@ import com.jpmc.midascore.entity.UserRecord;
 import com.jpmc.midascore.foundation.Transaction;
 import com.jpmc.midascore.repository.TransactionRecordRepository;
 import com.jpmc.midascore.repository.UserRepository;
+import com.jpmc.midascore.service.IncentiveService;  // ADD THIS IMPORT
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,10 @@ public class KafkaTransactionListener {
     
     @Autowired
     private TransactionRecordRepository transactionRecordRepository;
+    
+    // ADD THIS FIELD
+    @Autowired
+    private IncentiveService incentiveService;
     
     /**
      * Listens to the configured Kafka topic and processes incoming transaction messages.
@@ -108,8 +113,9 @@ public class KafkaTransactionListener {
     
     /**
      * Processes a valid transaction by:
-     * - Updating sender balance (subtract)
-     * - Updating recipient balance (add)
+     * - Calling incentive API to get incentive amount
+     * - Updating sender balance (subtract transaction amount only)
+     * - Updating recipient balance (add transaction amount + incentive)
      * - Recording transaction to database
      */
     private void processTransaction(Transaction transaction) {
@@ -118,18 +124,25 @@ public class KafkaTransactionListener {
         UserRecord recipient = userRepository.findById(transaction.getRecipientId()).get();
         float amount = transaction.getAmount();
         
-        logger.info("Processing transaction: {} -> {} (Amount: {})", 
-                   sender.getName(), recipient.getName(), amount);
+        // CALL INCENTIVE API AFTER VALIDATION
+        float incentiveAmount = incentiveService.getIncentive(transaction);
+        transaction.setIncentive(incentiveAmount);
+        
+        logger.info("Processing transaction: {} -> {} (Amount: {}, Incentive: {})", 
+                   sender.getName(), recipient.getName(), amount, incentiveAmount);
         
         // Update balances
+        // Sender: deduct ONLY the transaction amount (NOT the incentive)
         sender.setBalance(sender.getBalance() - amount);
-        recipient.setBalance(recipient.getBalance() + amount);
+        
+        // Recipient: add transaction amount PLUS incentive
+        recipient.setBalance(recipient.getBalance() + amount + incentiveAmount);
         
         // Save updated users
         userRepository.save(sender);
         userRepository.save(recipient);
         
-        // Create and save transaction record
+        // Create and save transaction record with incentive
         TransactionRecord record = new TransactionRecord(sender, recipient, amount);
         transactionRecordRepository.save(record);
         
