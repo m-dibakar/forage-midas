@@ -1,5 +1,7 @@
 package com.jpmc.midascore;
 
+import com.jpmc.midascore.entity.UserRecord;
+import com.jpmc.midascore.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +25,9 @@ public class TaskThreeTests {
     @Autowired
     private FileLoader fileLoader;
 
+    @Autowired
+    private UserRepository userRepository;  // ← ADD THIS
+
     @Test
     void task_three_verifier() throws InterruptedException {
         userPopulator.populate();
@@ -32,15 +37,30 @@ public class TaskThreeTests {
         }
         Thread.sleep(2000);
 
+        // ← ADD THIS BLOCK
+        logger.info("----------------------------------------------------------");
+        logger.info("Finding waldorf's balance...");
+        logger.info("----------------------------------------------------------");
+        
+        UserRecord waldorf = userRepository.findByName("waldorf").orElse(null);
+        if (waldorf != null) {
+            logger.info("=================================");
+            logger.info("WALDORF FOUND!");
+            logger.info("Waldorf ID: {}", waldorf.getId());
+            logger.info("Waldorf's balance: {}", waldorf.getBalance());
+            logger.info("Waldorf's balance (rounded down): {}", (int) waldorf.getBalance());
+            logger.info("=================================");
+            logger.info("*** ANSWER: {} ***", (int) waldorf.getBalance());
+            logger.info("=================================");
+        } else {
+            logger.error("ERROR: Waldorf user not found!");
+        }
 
         logger.info("----------------------------------------------------------");
+        logger.info("Test complete - you can stop the test now");
         logger.info("----------------------------------------------------------");
-        logger.info("----------------------------------------------------------");
-        logger.info("use your debugger to find out what waldorf's balance is after all transactions are processed");
-        logger.info("kill this test once you find the answer");
-        while (true) {
-            Thread.sleep(20000);
-            logger.info("...");
-        }
+        
+        // Keep test running so you can see the output
+        Thread.sleep(5000);
     }
 }
